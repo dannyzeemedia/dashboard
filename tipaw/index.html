@@ -1272,6 +1272,23 @@
   .rm-fcflow.open .rm-fcbody{grid-template-rows:1fr;opacity:1;
     border-top-color:var(--border)}
   .rm-fcbody > .rm-fcinner{overflow:hidden;padding:0 13px}
+  .kp-call{border-radius:10px;padding:12px 14px;margin:8px 0 12px;font-size:13.5px;line-height:1.55;color:var(--ink2);border:1px solid color-mix(in srgb,var(--muted) 30%,transparent)}
+  .kp-call b{color:var(--ink)}
+  .kp-call.drop{border-color:color-mix(in srgb,var(--good) 45%,transparent);background:color-mix(in srgb,var(--good) 8%,transparent)}
+  .kp-call.over{border-color:color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 8%,transparent)}
+  .kp-big{font-size:20px;font-weight:700;color:var(--ink);display:block;margin-bottom:2px}
+  .kp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
+  .kp-stat .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .kp-stat .v{font-size:17px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+  .kp-stat .s{font-size:12px;color:var(--muted)}
+  .kp-bar{position:relative;height:14px;border-radius:7px;background:color-mix(in srgb,var(--muted) 18%,transparent);margin:6px 0 4px;overflow:visible}
+  .kp-bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--flow)}
+  .kp-bar .cand{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--camp) 0 4px,transparent 4px 8px);opacity:.75}
+  .kp-bar .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+  .kp-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:10px}
+  .kp-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .kp-steps{margin:0 0 10px 18px;padding:0;font-size:13px;line-height:1.6;color:var(--ink2)}
+  .kp-guard{font-size:12.5px;color:var(--ink2);border-left:3px solid var(--warn);padding:2px 0 2px 10px;margin-bottom:8px}
   .rs-head{font-size:12.5px;line-height:1.6;color:var(--ink2)}
   .rs-head b{color:var(--ink)}
   /* one dense paragraph was hard to read, so the three facts it carries get a
@@ -2039,6 +2056,16 @@
               <div class="chartseg" id="healthSrcSeg" style="margin-top:6px"><button class="csg on" data-hs="all">All sends</button><button class="csg" data-hs="camp">Campaign</button><button class="csg" data-hs="flow">Flow</button></div>
               <div class="cap">Unsub &amp; spam rate (% of delivered). SMS shows opt-out rate (no spam signal on SMS).</div>
               <div class="legend"><span><i style="background:var(--flow)"></i>Unsub %</span><span><i style="background:var(--camp)"></i>Spam %</span></div></div>
+          </div>
+        </div></div>
+      </div>
+      <div class="asection dsection open" id="sec-plan" hidden>
+        <button class="asec-head" type="button"><span class="asec-chev">▸</span><span class="asec-name">Klaviyo plan</span><span class="asec-note">Is the plan the right size for the list?</span></button>
+        <div class="asec-body"><div class="asec-inner">
+          <div class="grid">
+            <div class="card wide" id="c-plan"><h3>Klaviyo plan right-size</h3>
+              <div id="kp-body"></div>
+              <div class="cap" id="kp-cap"></div></div>
           </div>
         </div></div>
       </div>
@@ -6472,6 +6499,7 @@ function renderDash(){const _snap=dashSnap();clearDash();const{cur}=windows();re
   renderCamp();
   renderFlowMix();
   renderSms();
+  renderPlan();
   renderIpNote();
   renderBoard();
   if(IS_OWNER)renderPins();
@@ -7210,6 +7238,72 @@ function renderFlowMix(){const{cur}=windows();const cc=document.getElementById('
       flowMixMode=b.dataset.fm;
       [...seg.children].forEach(c=>c.classList.toggle('on',c===b));
       renderFlowMix();});}}
+// Klaviyo plan right-sizing. Every number is computed by the pipeline
+// (plan_rightsize.py) and arrives as CUR.plan_usage; this only lays it out.
+// Prices are Klaviyo's US list prices, so they are always shown as US$ and
+// never run through money(), which formats in the client's own currency.
+function renderPlan(){
+  const sec=document.getElementById('sec-plan'),body=document.getElementById('kp-body'),cap=document.getElementById('kp-cap');
+  if(!sec||!body)return;
+  const p=CUR&&CUR.plan_usage;
+  if(!p||!p.cap){sec.hidden=true;return;}
+  sec.hidden=false;
+  const n=v=>Math.round(v).toLocaleString(), usd=v=>'US$'+Math.round(v).toLocaleString();
+  const d=s=>{try{return new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short'});}catch(e){return '';}};
+  const b=p.billed,t=p.target,hasC=p.candidates!=null;
+  const q=Math.ceil((p.needed||p.active)/5000)*5000;   // a quote is asked for in round sizes
+  let call;
+  if(p.over_cap)
+    call='<div class="kp-call over"><span class="kp-big">Over the plan’s profile limit</span>'
+      +n(p.active)+' active profiles on a plan for '+n(p.cap)+'. Klaviyo moves the account to a compliant tier at the next billing cycle'
+      +(b?'':'')+'. Auto-upgrade keeps every send going in the meantime.</div>';
+  else if(p.verdict==='drop')
+    call='<div class="kp-call drop"><span class="kp-big">'+(p.needs_cleaning?'Clean the list and drop a tier':'Drop a tier')
+      +': save '+usd(p.saving)+'/mo</span>'
+      +(p.needs_cleaning?'Suppressing the '+n(p.candidates)+' unengaged profiles takes the list to '+n(p.after_clean)+', which fits'
+                        :'The list already fits')
+      +' the plan for up to <b>'+n(t.max)+'</b> profiles (<b>'+usd(t.price)+'/mo</b>), down from '+n(b.max)+' (<b>'+usd(b.price)+'/mo</b>).</div>';
+  else if(p.verdict==='hold')
+    call='<div class="kp-call"><span class="kp-big">Hold: the plan is the right size</span>'
+      +(hasC?'Even after suppressing the '+n(p.candidates)+' unengaged profiles, the next tier down would not leave room for a month of growth.'
+            :'The list needs this tier with room for a month of growth.')+'</div>';
+  else
+    call=p.oversized
+      ?'<div class="kp-call drop"><span class="kp-big">The plan is bigger than the list needs</span>'
+        +'The plan holds '+n(p.cap)+' profiles; the list needs about <b>'+n(p.needed)+'</b> with room for a month of growth. '
+        +'Klaviyo prices plans this size by quote only, so ask the account rep for the price of a '+n(q)+'-profile plan.</div>'
+      :'<div class="kp-call"><span class="kp-big">Hold: the plan is the right size</span>'
+        +'The plan holds '+n(p.cap)+' profiles and the list needs about '+n(p.needed)+' with room for a month of growth. '
+        +'This size is priced by quote, not Klaviyo’s list, so no saving is estimated.</div>';
+  const pct=v=>Math.max(0,Math.min(100,v/p.cap*100));
+  const candW=hasC&&p.candidates>0?pct(Math.min(p.candidates,p.active)):0;
+  const bar='<div class="kp-bar"><div class="fill" style="width:'+pct(p.active)+'%"></div>'
+    +(candW?'<div class="cand" style="left:'+(pct(p.active)-candW)+'%;width:'+candW+'%"></div>':'')
+    +(t&&t.max<p.cap?'<div class="tick" title="Target tier limit" style="left:'+pct(t.max)+'%"></div>':'')+'</div>'
+    +'<div class="kp-key"><span><i style="background:var(--flow)"></i>Active profiles '+n(p.active)+'</span>'
+    +(candW?'<span><i style="background:var(--camp)"></i>Unengaged '+n(p.candidates)+'</span>':'')
+    +(t&&t.max<p.cap?'<span><i style="background:var(--ink)"></i>Target tier '+n(t.max)+'</span>':'')
+    +'<span>Plan limit '+n(p.cap)+'</span></div>';
+  const stats='<div class="kp-stats">'
+    +'<div class="kp-stat"><div class="l">Active profiles</div><div class="v">'+n(p.active)+'</div><div class="s">of '+n(p.cap)+' on the plan ('+Math.round(p.active/p.cap*100)+'%)</div></div>'
+    +'<div class="kp-stat"><div class="l">Current tier</div><div class="v">'+(b?usd(b.price)+'/mo':'Custom')+'</div><div class="s">'+(b?'list price, up to '+n(b.max):'not a list tier')+'</div></div>'
+    +'<div class="kp-stat"><div class="l">Unengaged</div><div class="v">'+(hasC?n(p.candidates):'—')+'</div><div class="s">'+(hasC?'still billable, no opens, clicks or orders':'segment not set up yet')+'</div></div>'
+    +'<div class="kp-stat"><div class="l">Plan it needs</div><div class="v">'+(t?'up to '+n(t.max):n(q))+'</div><div class="s">'+(t?usd(t.price)+'/mo list'+(p.needs_cleaning?', after cleaning to '+n(p.after_clean):''):'priced by quote')+'</div></div>'
+    +'</div>';
+  let steps='';
+  if(p.verdict==='drop'&&!p.over_cap){
+    steps='<ol class="kp-steps">'
+      +(p.needs_cleaning?'<li>Suppress the profiles in the Klaviyo segment <b>'+esc(p.segment)+'</b>.</li>':'')
+      +'<li>Before the billing date'+(p.period_end?' (<b>'+d(p.period_end)+'</b>)':'')+', change the plan by hand in Klaviyo Billing to the tier for up to <b>'+n(t.max)+'</b> profiles.</li>'
+      +'<li>Check next month: the list should still sit under '+n(t.max)+'.</li></ol>';}
+  const guard='<div class="kp-guard"><b>Leave auto-upgrade on.</b> Never turn on auto-downgrade: Klaviyo cannot run it alongside auto-upgrade, and a blocked send costs more than any tier saving.</div>';
+  body.innerHTML=call+bar+stats+steps+guard;
+  cap.innerHTML='Active profiles and the plan limit come live from Klaviyo billing'+(p.as_of?' (as of '+d(p.as_of)+')':'')+'. '
+    +'“Unengaged” is the standard segment <i>'+esc(p.segment)+'</i>: can receive email, not SMS-subscribed, no opens or clicks in 180 days, no order in 365 days, profile at least 180 days old. '
+    +'Suppressed and unsubscribed profiles are already free, so only these cost money. '
+    +'Prices are Klaviyo’s US list prices for the Email plan (read '+esc(p.prices_as_of||'')+'); annual contracts, older pricing or SMS add-ons can differ. '
+    +'A lower tier is only suggested if it leaves room for the larger of 10% or a month of new subscribers, so the account isn’t bumped straight back up.';
+}
 function renderSms(){const{cur}=windows();const cc=document.getElementById('c-sms');let sm=cc.querySelector('.sm');if(sm)sm.remove();
   const _plat=(SERIES[ACTIVE]||{}).sms_platform, _lg=cc.querySelector('.legend');
   if(_lg)_lg.style.display=_plat?'none':'';
