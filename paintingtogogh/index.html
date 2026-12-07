@@ -7246,7 +7246,12 @@ function renderPlan(){
   const sec=document.getElementById('sec-plan'),body=document.getElementById('kp-body'),cap=document.getElementById('kp-cap');
   if(!sec||!body)return;
   const p=CUR&&CUR.plan_usage;
-  if(!p||!p.cap){sec.hidden=true;return;}
+  // Owners only while the numbers are checked (soft launch); open to clients later.
+  // Never for a client ZM: Clients marks Inactive (client_visibility.py hides it),
+  // and never on stale numbers: an Inactive client stops refreshing, so its last
+  // plan_usage would otherwise sit there unchanged.
+  const stale=!!(p&&p.as_of)&&(Date.now()-new Date(p.as_of).getTime()>7*864e5);
+  if(!IS_OWNER||(SERIES[ACTIVE]||{}).hidden||!p||!p.cap||stale){sec.hidden=true;return;}
   sec.hidden=false;
   const n=v=>Math.round(v).toLocaleString(), usd=v=>'US$'+Math.round(v).toLocaleString();
   const d=s=>{try{return new Date(s).toLocaleDateString(undefined,{day:'numeric',month:'short'});}catch(e){return '';}};
@@ -7263,6 +7268,19 @@ function renderPlan(){
       +(p.needs_cleaning?'Suppressing the '+n(p.candidates)+' unengaged profiles takes the list to '+n(p.after_clean)+', which fits'
                         :'The list already fits')
       +' the plan for up to <b>'+n(t.max)+'</b> profiles (<b>'+usd(t.price)+'/mo</b>), down from '+n(b.max)+' (<b>'+usd(b.price)+'/mo</b>).</div>';
+  else if(p.verdict==='hold'&&t&&b&&t.price>b.price)
+    // The list plus a month of growth needs a dearer tier than the one billed:
+    // that is an upgrade on the way, not "the right size".
+    call='<div class="kp-call over"><span class="kp-big">The list is outgrowing this tier</span>'
+      +n(p.active)+' active profiles plus a month of growth need the plan for up to <b>'+n(t.max)+'</b> profiles (<b>'+usd(t.price)+'/mo</b>), up from '+n(b.max)+' (<b>'+usd(b.price)+'/mo</b>). '
+      +'Auto-upgrade moves the account up when the list passes '+n(b.max)+', so no plan change is needed. '
+      +(p.needs_cleaning&&p.as_is?'Suppress the '+n(p.candidates)+' unengaged profiles first: without that the list would need the plan for up to '+n(p.as_is.max)+' ('+usd(p.as_is.price)+'/mo).'
+        :hasC&&p.candidates>0?'Suppressing the '+n(p.candidates)+' unengaged profiles would not keep it on the current tier.':'')+'</div>';
+  else if(p.verdict==='hold'&&p.needs_cleaning&&p.as_is&&b&&t&&t.price===b.price)
+    // Cleaning is what keeps the account on its tier: without it, an upgrade.
+    call='<div class="kp-call"><span class="kp-big">Clean the list to stay on this tier</span>'
+      +'Without cleaning, the list plus a month of growth would need the plan for up to '+n(p.as_is.max)+' ('+usd(p.as_is.price)+'/mo). '
+      +'Suppressing the '+n(p.candidates)+' unengaged profiles keeps it on the current plan for up to <b>'+n(b.max)+'</b> (<b>'+usd(b.price)+'/mo</b>).</div>';
   else if(p.verdict==='hold')
     call='<div class="kp-call"><span class="kp-big">Hold: the plan is the right size</span>'
       +(hasC?'Even after suppressing the '+n(p.candidates)+' unengaged profiles, the next tier down would not leave room for a month of growth.'
