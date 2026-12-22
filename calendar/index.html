@@ -8,26 +8,30 @@
 .rv{margin-top:12px;font-size:14px;max-width:560px}.rv .bt{display:flex;flex-wrap:wrap;gap:8px}
 .rv button{font:600 14px/1 Inter,system-ui,sans-serif;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
 .rv button:hover{border-color:currentColor}.rv button:focus-visible,.rv textarea:focus-visible{outline:2px solid var(--or);outline-offset:2px}.rv button:disabled{opacity:.5;cursor:default}
+.rv [data-d]{border-width:2px;border-color:currentColor}.rv [data-d=approve]{color:light-dark(#2f6b3c,#7fcf93)}.rv [data-d=decline]{color:light-dark(#a3271c,#ff9c8f)}.rv [data-d=modify]{color:light-dark(#8a4a00,#ffb733)}.rv [data-d]:hover,.rv [data-d].on{background:color-mix(in srgb,currentColor 12%,transparent)}
 .rv [data-d][aria-pressed=true]{color:#fff;border-color:transparent}.rv [data-d=approve][aria-pressed=true]{background:#2f6b3c}.rv [data-d=decline][aria-pressed=true]{background:#a3271c}.rv [data-d=modify][aria-pressed=true]{background:#8a4a00}
 .rv form{margin-top:12px}.rv label{display:block;font-weight:600;margin-bottom:6px}.rv textarea{display:block;width:100%;min-height:88px;font:16px/1.45 Inter,system-ui,sans-serif;padding:10px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:10px}
 .rv .go{background:var(--ink);color:var(--bg)}.rv .st{margin:10px 0 0;color:var(--soft)}.rv .st:empty{display:none}.rv .st button{min-height:0;padding:4px 6px;border:0;text-decoration:underline;color:var(--soft)}
 .rv .nt{margin:8px 0 0;padding:10px 12px;background:var(--sand);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}.rv .er{margin:10px 0 0;color:light-dark(#a3271c,#ff9c8f);font-weight:600}
+.dn{display:none;font:600 14px/1.3 Inter,system-ui,sans-serif;margin-left:12px;padding:4px 0;border:0;background:none;color:light-dark(#2f6b3c,#7fcf93);cursor:pointer}.dn u{margin-left:8px;color:var(--soft);font-weight:400}.dn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+tr.ok .dn,summary.ok .dn{display:inline-block}tr.shut td{padding-block:5px}tr.shut :is(small,em,.rv){display:none}tr.shut strong{font-weight:400}tr.shut td:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}summary .dn{pointer-events:none;margin-left:10px}
+.ask .rv{max-width:none}.ask .sales>li{margin:14px 0 26px}.ask .rv textarea{min-height:64px}.ask .rv textarea::placeholder{color:var(--soft);opacity:1}.ask .rv .nt{background:var(--bg);font-size:17px}
 .let .rv{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
 #prog{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);font:600 15px/1.4 Inter,system-ui,sans-serif}#prog .w{display:flex;flex-wrap:wrap;gap:4px 18px;padding-block:12px}#prog span{font-weight:400;color:var(--soft)}#prog a{margin-left:auto}
 html{scroll-padding-top:64px!important}
-@media(max-width:600px){.stack td .rv{margin-bottom:10px}.stack td .rv,.stack td .rv *{max-width:none}#prog a{margin-left:0}}
+@media(max-width:600px){.stack .sms td:nth-child(2){display:block;margin:0}.stack .sms td:first-child{display:none}.stack tr.shut{padding-block:8px}.stack tr.shut td{display:inline;padding:0}.stack tr.shut td:first-child{margin-right:8px;color:var(--soft)}.stack tr.shut td:is(:nth-child(n+3),:empty){display:none}.stack td .rv{margin-bottom:10px}.stack td .rv,.stack td .rv *{max-width:none}#prog a{margin-left:0}}
 </style></head><body><div id="boot" role="status">Loading the calendar…</div>
 <script>
 const URL_='https://dxocfmwjwzzseepujfji.supabase.co/rest/v1/rpc/',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4b2NmbXdqd3p6c2VlcHVqZmppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyMDYxODEsImV4cCI6MjEwMDc4MjE4MX0.id5f4bAwWHSYmIumwvSQ0X1g7R6PqUH-HnGs_5SKFq4',T=new URLSearchParams(location.search).get('t')||'';
 const rpc=async(f,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(URL_+f,{method:'POST',signal:c.signal,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||r.status);return await r.json()}finally{clearTimeout(t)}};
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const L={approve:'Approve',decline:'Decline',modify:'Modify'},P={approve:'Approved',decline:'Declined',modify:'Changes requested'},Q={decline:"Why are you declining this one?",modify:"What should we change?"};
-let D={},TOTAL=[];const boxes=[];
+let D={},TOTAL=[];const boxes=[],rows={},shown=new Set();
 function box(item,title){
   const rv=el('div',{className:'rv'});let open=null,draft='',busy=false,err='',pend=null;
-  const save=async(d,n)=>{busy=true;err='';pend=d;draw();try{D=await rpc('calendar_decide',{p_token:T,p_item:item,p_decision:d,p_note:n||''});open=null;draft='';busy=false;drawAll()}catch(e){busy=false;err="That didn't save. Check your connection and try again.";draw()}};
+  const save=async(d,n)=>{busy=true;err='';pend=d;draw();try{D=await rpc('calendar_decide',{p_token:T,p_item:item,p_decision:d,p_note:n||''});open=null;draft='';busy=false;shown.delete(item);drawAll();if(d==='approve'){const L=rv.closest('details');if(L){L.open=false;const m=L.querySelector('summary');m.focus({preventScroll:true});m.scrollIntoView({block:'nearest'})}else if(rows[item])rows[item].b.focus({preventScroll:true});else rv.querySelector('[data-d=approve]').focus({preventScroll:true})}}catch(e){busy=false;err="That didn't save. Check your connection and try again.";draw()}};
   function draw(){const s=D[item],keep=rv.contains(document.activeElement)?document.activeElement.dataset.d:null;rv.replaceChildren();
-    rv.append(el('div',{className:'bt',role:'group','aria-label':'Your decision on '+title},...Object.keys(L).map(d=>{const b=el('button',{type:'button',disabled:busy,'aria-pressed':String(!!s&&s.decision===d),onclick:()=>{if(d==='approve'){if(!s||s.decision!==d)save(d);else{open=null;draw()}}else{if(open!==d)draft=s&&s.decision===d?s.note:draft;open=d;err='';draw();rv.querySelector('textarea').focus()}}},L[d]);b.dataset.d=d;return b})));
+    rv.append(el('div',{className:'bt',role:'group','aria-label':'Your decision on '+title},...Object.keys(L).map(d=>{const b=el('button',{type:'button',disabled:busy,'aria-pressed':String(!!s&&s.decision===d),onclick:()=>{if(d==='approve'){if(!s||s.decision!==d)save(d);else{open=null;draw()}}else{if(open!==d)draft=s&&s.decision===d?s.note:draft;open=d;err='';draw();rv.querySelector('textarea').focus()}}},L[d]);b.dataset.d=d;if(open===d)b.className='on';return b})));
     if(open){const id='n-'+boxes.indexOf(api),ta=el('textarea',{id,maxLength:2000,value:draft,disabled:busy}),go=el('button',{className:'go',type:'submit',disabled:busy||!draft.trim()},busy?'Saving…':'Save');
       ta.oninput=()=>{draft=ta.value;go.disabled=!draft.trim()};
       rv.append(el('form',{onsubmit:e=>{e.preventDefault();if(draft.trim())save(open,draft)}},el('label',{htmlFor:id},Q[open]),ta,el('div',{className:'bt'},go,el('button',{type:'button',disabled:busy,onclick:()=>{const d=open;open=null;draft='';err='';draw();rv.querySelector('[data-d='+d+']').focus()}},'Cancel'))))}
@@ -36,7 +40,17 @@ function box(item,title){
     if(err)rv.append(el('p',{className:'er',role:'alert'},err));
     if(keep&&!open){const k=rv.querySelector('[data-d='+keep+']');k&&k.focus()}}
   const api={draw,item,isOpen:()=>!!open};boxes.push(api);draw();return rv}
-function drawAll(){boxes.forEach(b=>{if(!b.isOpen())b.draw()});const c={approve:0,decline:0,modify:0};let nx=null;TOTAL.forEach(i=>{D[i]?c[D[i].decision]++:nx=nx||i});
+function ask(h){const i=h.dataset.q,l=h.dataset.l,id='a-'+i,rv=el('div',{className:'rv'});h.append(rv);let edit=false,draft='',busy=false,err='';
+  const save=async(d,n)=>{busy=true;err='';draw();try{D=await rpc('calendar_decide',{p_token:T,p_item:i,p_decision:d,p_note:n});edit=false;draft='';busy=false;draw();rv.querySelector('button').focus({preventScroll:true})}catch(e){busy=false;err="That didn't save. Check your connection and try again.";draw()}};
+  function draw(){const s=D[i];rv.replaceChildren();
+    if(s&&!edit)rv.append(el('div',{className:'nt'},s.note),el('p',{className:'st'},'Answered by '+s.by+', '+new Date(s.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' ',el('button',{type:'button','aria-label':'Edit: '+l,onclick:()=>{edit=true;draft=s.note;draw();rv.querySelector('textarea').focus()}},'Edit')));
+    else{const ta=el('textarea',{id,maxLength:2000,value:draft,placeholder:h.dataset.e,disabled:busy}),go=el('button',{className:'go',type:'submit',disabled:busy||!draft.trim()},busy?'Saving…':'Save answer');ta.oninput=()=>{draft=ta.value;go.disabled=!draft.trim()};
+      const bt=el('div',{className:'bt'},go);if(s)bt.append(el('button',{type:'button',disabled:busy,onclick:()=>{edit=false;draft='';err='';draw();rv.querySelector('button').focus()}},'Cancel'));
+      rv.append(el('form',{onsubmit:e=>{e.preventDefault();if(draft.trim())save('answer',draft)}},el('label',{htmlFor:id},l),ta,bt))}
+    if(err)rv.append(el('p',{className:'er',role:'alert'},err))}
+  draw()}
+function fold(i){const{tr,b,s}=rows[i],ok=!!D[i]&&D[i].decision==='approve',shut=ok&&!shown.has(i);tr.classList.toggle('ok',ok);tr.classList.toggle('shut',shut);b.setAttribute('aria-expanded',String(!shut));b.lastChild.textContent=shut?'Show':'Hide';if(s)s.classList.toggle('ok',ok)}
+function drawAll(){boxes.forEach(b=>{if(!b.isOpen())b.draw()});TOTAL.forEach(fold);const c={approve:0,decline:0,modify:0};let nx=null;TOTAL.forEach(i=>{D[i]?c[D[i].decision]++:nx=nx||i});
   const n=c.approve+c.decline+c.modify,w=el('div',{className:'w'},n+' of '+TOTAL.length+' answered',el('span',{},c.approve+' approved'),el('span',{},c.modify+' to change'),el('span',{},c.decline+' declined'));
   if(nx)w.append(el('a',{href:'#c'+nx},n?'Next to review':'Start reviewing'));document.getElementById('prog').replaceChildren(w)}
 (async()=>{const boot=document.getElementById('boot');let r;
@@ -46,8 +60,9 @@ function drawAll(){boxes.forEach(b=>{if(!b.isOpen())b.draw()});const c={approve:
   const st=[...doc.querySelectorAll('style')],sc=[...doc.querySelectorAll('script')];sc.forEach(s=>s.remove());st.reverse().forEach(s=>document.head.prepend(s));
   boot.remove();document.body.append(...doc.body.childNodes);
   document.querySelector('.ask').before(el('div',{id:'prog','aria-live':'polite'}));
-  document.querySelectorAll('tr[data-c]').forEach(tr=>{const i=tr.dataset.c;TOTAL.push(i);tr.cells[1].append(box(i,tr.querySelector('strong').textContent))});
-  document.querySelectorAll('details[id^=l]').forEach(d=>{const i=d.id.slice(1);if(TOTAL.includes(i))d.querySelector('.let').append(box(i,d.querySelector('strong').textContent))});
+  document.querySelectorAll('tr[data-c]').forEach(tr=>{const i=tr.dataset.c;TOTAL.push(i);const t=tr.querySelector('strong'),b=el('button',{type:'button',className:'dn',onclick:()=>{shown.has(i)?shown.delete(i):shown.add(i);fold(i)}},'✓ Approved',el('u'));rows[i]={tr,b};tr.cells[1].append(box(i,t.textContent));t.after(b)});
+  document.querySelectorAll('details[id^=l]').forEach(d=>{const i=d.id.slice(1);if(TOTAL.includes(i)){const s=d.querySelector('summary');rows[i].s=s;s.querySelector('strong').after(el('span',{className:'dn'},'✓ Approved'));d.querySelector('.let').append(box(i,d.querySelector('strong').textContent))}});
+  document.querySelectorAll('[data-q]').forEach(ask);document.querySelectorAll('[data-s]').forEach(e=>e.append(box(e.dataset.s,e.querySelector('strong').textContent)));
   drawAll();sc.forEach(s=>document.body.append(el('script',{textContent:s.textContent})));
 })();
 </script></body></html>
