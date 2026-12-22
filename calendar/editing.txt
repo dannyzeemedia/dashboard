@@ -1,0 +1,49 @@
+HOW TO EDIT A ZEE.MEDIA CAMPAIGN CALENDAR WITH CLAUDE
+
+For Claude: a person on the Zee.Media team gave you this and a private calendar link.
+The part after ?t= in that link is the TOKEN. It lets you read, edit and undo that one calendar.
+Keep the token out of files you commit, public pages and messages to clients.
+Clients have their own link, which can answer but not edit.
+
+SET UP (Python 3, no packages)
+  import json, urllib.request
+  TOKEN = "the part after ?t="
+  page = urllib.request.urlopen("https://clients.zee.media/calendar/").read().decode()
+  KEY = page.split("KEY='")[1].split("'")[0]          # public browser key
+  API = page.split("URL_='")[1].split("'")[0]
+  def call(fn, **body):
+      r = urllib.request.Request(API + fn, json.dumps(body).encode(), {"apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
+      try: return json.loads(urllib.request.urlopen(r).read())
+      except urllib.error.HTTPError as e: raise SystemExit(e.read().decode())
+
+READ
+  cal = call("calendar_open", p_token=TOKEN)
+  cal["html"] is the page, cal["version"] its version, cal["decisions"] every answer so far
+  (approve, decline, modify or answer, with the note, who and when).
+
+EDIT
+  call("calendar_edit", p_token=TOKEN, p_version=cal["version"], p_note="what changed",
+       p_edits=[{"old": "exact text from cal['html']", "new": "replacement"}])
+  - Each "old" must appear exactly once. Include the surrounding HTML to make it unique.
+  - All edits in one call save together, or none do. The live page changes at once, for the client too.
+  - If it says the calendar changed, somebody else saved first. Read again, then retry.
+  - Scripts, forms and embeds are refused.
+
+UNDO THE LAST SAVE (running it twice puts the save back)
+  call("calendar_undo", p_token=TOKEN, p_version=current_version)
+
+WHERE THINGS ARE (keys are MM-DD)
+  Month grid:   <b class="VB" title="Subject">8</b>
+  Table row:    <tr data-c="01-08" id="c01-08"> date, subject, description, product, format, audience
+  SMS row:      <tr class="sms" data-c="01-05s" id="c01-05s">, straight after its email's row
+  Full letter:  <details id="l01-08">, only for letters that are written
+  Changing a subject means changing it in all of these, plus the "SMS: Subject" row if there is one.
+  Moving a campaign to another date means moving the content between rows, not renaming the keys.
+  If you add, remove or reformat a campaign, fix the totals at the top of the page and under the month.
+
+AFTER EVERY EDIT
+  1. Show the person what you will change before you save it.
+  2. Look at "changed_after_an_answer" in the reply. Those campaigns were already answered by the
+     client and now read differently. Tell the person. To ask the client again, clear the answer:
+     call("calendar_decide", p_token=TOKEN, p_item="01-08", p_decision="cleared", p_note="")
+  3. Read the calendar again and check the change is there.
