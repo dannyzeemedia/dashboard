@@ -26,7 +26,7 @@ const URL_='https://dxocfmwjwzzseepujfji.supabase.co/rest/v1/rpc/',KEY='eyJhbGci
 const rpc=async(f,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(URL_+f,{method:'POST',signal:c.signal,headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||r.status);return await r.json()}finally{clearTimeout(t)}};
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const L={approve:'Approve',decline:'Decline',modify:'Modify'},P={approve:'Approved',decline:'Declined',modify:'Changes requested'},Q={decline:"Why are you declining this one?",modify:"What should we change?"};
-let D={},TOTAL=[],EDIT=false,cpT=0,cpMsg='';const boxes=[],rows={},shown=new Set();
+let D={},GOAL='',TOTAL=[],EDIT=false,cpT=0,cpMsg='';const boxes=[],rows={},shown=new Set();
 function box(item,title){
   const rv=el('div',{className:'rv'});let open=null,draft='',busy=false,err='',pend=null;
   const save=async(d,n)=>{busy=true;err='';pend=d;draw();try{D=await rpc('calendar_decide',{p_token:T,p_item:item,p_decision:d,p_note:n||''});open=null;draft='';busy=false;shown.delete(item);drawAll();if(d==='approve'){const L=rv.closest('details');if(L){L.open=false;const m=L.querySelector('summary');m.focus({preventScroll:true});m.scrollIntoView({block:'nearest'})}else if(rows[item])rows[item].b.focus({preventScroll:true});else rv.querySelector('[data-d=approve]').focus({preventScroll:true})}}catch(e){busy=false;err="That didn't save. Check your connection and try again.";draw()}};
@@ -51,7 +51,7 @@ function ask(h){const i=h.dataset.q,l=h.dataset.l,id='a-'+i,rv=el('div',{classNa
   draw()}
 function fold(i){const{tr,b,s}=rows[i],ok=!!D[i]&&D[i].decision==='approve',shut=ok&&!shown.has(i);tr.classList.toggle('ok',ok);tr.classList.toggle('shut',shut);b.setAttribute('aria-expanded',String(!shut));b.lastChild.textContent=shut?'Show':'Hide';if(s)s.classList.toggle('ok',ok)}
 function drawAll(){boxes.forEach(b=>{if(!b.isOpen())b.draw()});TOTAL.forEach(fold);const c={approve:0,decline:0,modify:0};let nx=null;TOTAL.forEach(i=>{D[i]?c[D[i].decision]++:nx=nx||i});
-  const n=c.approve+c.decline+c.modify,w=el('div',{className:'w'},n+' of '+TOTAL.length+' answered',el('span',{},c.approve+' approved'),el('span',{},c.modify+' to change'),el('span',{},c.decline+' declined'));
+  const n=c.approve+c.decline+c.modify,w=el('div',{className:'w'},n+' of '+TOTAL.length+' answered',el('span',{},c.approve+(GOAL?' of '+GOAL:'')+' approved'),el('span',{},c.modify+' to change'),el('span',{},c.decline+' declined'));
   if(EDIT)w.append(el('button',{type:'button',onclick:async()=>{const m='Help me edit this campaign calendar. Read https://clients.zee.media/calendar/editing.txt first, then open my private link: '+location.href.split('#')[0]+'\n\nWhat I want to change: ';try{await navigator.clipboard.writeText(m);cpMsg='Copied. Paste it into Claude'}catch(e){prompt('Copy this into Claude:',m);cpMsg=''}drawAll();clearTimeout(cpT);cpT=setTimeout(()=>{cpMsg='';drawAll()},4000)}},cpMsg||'Edit with Claude'));if(nx)w.append(el('a',{href:'#c'+nx},n?'Next to review':'Start reviewing'));document.getElementById('prog').replaceChildren(w)}
 (async()=>{const boot=document.getElementById('boot');let r;
   try{r=T?await rpc('calendar_open',{p_token:T}):null}catch(e){boot.textContent="The calendar didn't load. Refresh the page to try again.";return}
@@ -59,6 +59,7 @@ function drawAll(){boxes.forEach(b=>{if(!b.isOpen())b.draw()});TOTAL.forEach(fol
   D=r.decisions||{};EDIT=!!r.can_edit;document.title=r.title;const doc=new DOMParser().parseFromString(r.html,'text/html');
   const st=[...doc.querySelectorAll('style')],sc=[...doc.querySelectorAll('script')];sc.forEach(s=>s.remove());st.reverse().forEach(s=>document.head.prepend(s));
   boot.remove();document.body.append(...doc.body.childNodes);
+  GOAL=document.querySelector('.ask').dataset.goal||'';
   document.querySelector('.ask').before(el('div',{id:'prog','aria-live':'polite'}));
   document.querySelectorAll('tr[data-c]').forEach(tr=>{const i=tr.dataset.c;TOTAL.push(i);const t=tr.querySelector('strong'),b=el('button',{type:'button',className:'dn',onclick:()=>{shown.has(i)?shown.delete(i):shown.add(i);fold(i)}},'✓ Approved',el('u'));rows[i]={tr,b};tr.cells[1].append(box(i,t.textContent));t.after(b)});
   document.querySelectorAll('details[id^=l]').forEach(d=>{const i=d.id.slice(1);if(TOTAL.includes(i)){const s=d.querySelector('summary');rows[i].s=s;s.querySelector('strong').after(el('span',{className:'dn'},'✓ Approved'));d.querySelector('.let').append(box(i,d.querySelector('strong').textContent))}});
